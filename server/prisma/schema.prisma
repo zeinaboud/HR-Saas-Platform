@@ -1,0 +1,194 @@
+generator client {
+  provider = "prisma-client"
+  output   = "./generated"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model Company {
+  id          String        @id @default(cuid())
+  name        String
+  logoUrl     String?
+  subdomain   String?       @unique
+  timeZone    String
+  currency    String
+  status      CompanyStatus @default(ACTIVE)
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+  deletedAt   DateTime?
+  branches    Branch[]
+  departments Department[]
+  employees   Employee[]
+  roles       Role[]
+  users       User[]
+
+  @@map("companies")
+}
+
+model Branch {
+  id          String       @id @default(cuid())
+  name        String
+  address     String
+  city        String
+  country     String
+  timezone    String
+  status      BranchStatus @default(ACTIVE)
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+  companyId   String
+  company     Company      @relation(fields: [companyId], references: [id])
+  departments Department[]
+  employees   Employee[]
+
+  @@index([companyId])
+  @@map("branches")
+}
+
+model Employee {
+  id                 String           @id @default(cuid())
+  firstName          String
+  lastName           String
+  hireDate           DateTime
+  status             EmployeeStatus   @default(ACTIVE)
+  companyId          String
+  userId             String?          @unique
+  departmentId       String
+  branchId           String?
+  profile            EmployeeProfile?
+  managedDepartments Department[]     @relation("DepartmentManager")
+  branch             Branch?          @relation(fields: [branchId], references: [id])
+  company            Company          @relation(fields: [companyId], references: [id])
+  department         Department       @relation(fields: [departmentId], references: [id])
+  user               User?            @relation(fields: [userId], references: [id])
+
+  @@map("employees")
+}
+
+model EmployeeProfile {
+  id          String   @id @default(cuid())
+  phone       String
+  email       String   @unique
+  dateOfBirth DateTime
+  nationality String
+  city        String
+  country     String
+  street      String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  employeeId  String   @unique
+  employee    Employee @relation(fields: [employeeId], references: [id])
+}
+
+model User {
+  id           String     @id @default(cuid())
+  email        String     @unique
+  passwordHash String
+  status       UserStatus @default(ACTIVE)
+  companyId    String
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+  employee     Employee?
+  roles        UserRole[]
+  company      Company    @relation(fields: [companyId], references: [id])
+
+  @@index([companyId])
+  @@map("users")
+}
+
+model Department {
+  id          String           @id @default(cuid())
+  name        String
+  description String?
+  status      DepartmentStatus @default(ACTIVE)
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+  companyId   String
+  branchId    String?
+  managerId   String?
+  branch      Branch?          @relation(fields: [branchId], references: [id])
+  company     Company          @relation(fields: [companyId], references: [id])
+  manager     Employee?        @relation("DepartmentManager", fields: [managerId], references: [id])
+  employees   Employee[]
+
+  @@unique([companyId, name])
+  @@index([companyId])
+  @@map("departments")
+}
+
+model Permission {
+  id          String           @id @default(cuid())
+  name        String           @unique
+  description String?
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+  roles       RolePermission[]
+
+  @@map("permissions")
+}
+
+model Role {
+  id          String           @id @default(cuid())
+  name        String
+  description String?
+  companyId   String
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+  permissions RolePermission[]
+  company     Company          @relation(fields: [companyId], references: [id])
+  users       UserRole[]
+
+  @@unique([companyId, name])
+  @@index([companyId])
+  @@map("roles")
+}
+
+model RolePermission {
+  roleId       String
+  permissionId String
+  permission   Permission @relation(fields: [permissionId], references: [id])
+  role         Role       @relation(fields: [roleId], references: [id])
+
+  @@id([roleId, permissionId])
+  @@map("role_permissions")
+}
+
+model UserRole {
+  userId String
+  roleId String
+  role   Role   @relation(fields: [roleId], references: [id])
+  user   User   @relation(fields: [userId], references: [id])
+
+  @@id([userId, roleId])
+  @@map("user_roles")
+}
+
+enum CompanyStatus {
+  ACTIVE
+  INACTIVE
+  SUSPENDED
+}
+
+enum BranchStatus {
+  ACTIVE
+  INACTIVE
+}
+
+enum EmployeeStatus {
+  ACTIVE
+  INACTIVE
+  SUSPENDED
+}
+
+enum UserStatus {
+  ACTIVE
+  INACTIVE
+  SUSPENDED
+}
+
+enum DepartmentStatus {
+  ACTIVE
+  INACTIVE
+  SUSPENDED
+}
